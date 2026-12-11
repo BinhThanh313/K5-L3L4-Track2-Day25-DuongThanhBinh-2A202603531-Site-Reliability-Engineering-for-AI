@@ -1,0 +1,51 @@
+services:
+  ai-agent:
+    build: ./agent
+    ports:
+      - "8000:8000"
+    environment:
+      OTEL_SERVICE_NAME: ai-agent-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+      OTEL_TRACES_SAMPLER: parentbased_always_on
+      OTEL_BSP_SCHEDULE_DELAY: "1000"   # flush spans every 1 s so traces show up quickly
+      TOOL_URL: http://weather-tool:8001
+    depends_on:
+      - weather-tool
+      - otel-collector
+
+  weather-tool:
+    build: ./tool
+    environment:
+      OTEL_SERVICE_NAME: weather-tool-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+      OTEL_TRACES_SAMPLER: parentbased_always_on
+      OTEL_BSP_SCHEDULE_DELAY: "1000"
+    depends_on:
+      - otel-collector
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    depends_on:
+      - jaeger
+
+  prometheus:
+    image: prom/prometheus:v3.14.0
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - otel-collector
+
+  jaeger:
+    image: cr.jaegertracing.io/jaegertracing/jaeger:2.23.0
+    command: ["--config=/etc/jaeger/config.yaml"]
+    volumes:
+      - ./jaeger-config.yaml:/etc/jaeger/config.yaml:ro
+    ports:
+      - "16686:16686"

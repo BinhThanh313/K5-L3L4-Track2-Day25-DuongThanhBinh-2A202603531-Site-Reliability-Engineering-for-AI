@@ -1,0 +1,38 @@
+# Jaeger v2 (OpenTelemetry-Collector based). Run with --config=/etc/jaeger/config.yaml
+service:
+  extensions: [jaeger_storage, jaeger_query]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [jaeger_storage_exporter]
+
+extensions:
+  jaeger_query:
+    storage:
+      traces: memory_store            # trace search / trace view
+      metrics: prometheus_store       # Monitor tab (RED metrics)
+  jaeger_storage:
+    backends:
+      memory_store:
+        memory:
+          max_traces: 100000
+    metric_backends:
+      prometheus_store:
+        prometheus:
+          endpoint: http://prometheus:9090
+          normalize_calls: true       # read calls_total
+          normalize_duration: true    # read duration_milliseconds_bucket
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  batch:
+
+exporters:
+  jaeger_storage_exporter:
+    trace_storage: memory_store

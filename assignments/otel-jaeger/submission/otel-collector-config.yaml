@@ -1,0 +1,35 @@
+# Apps -> OTLP -> Collector. Two paths from the same receiver:
+#   traces  : batch -> Jaeger (storage) and span_metrics connector
+#   metrics : span_metrics -> Prometheus exporter (:8889), scraped by Prometheus
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  batch:
+
+connectors:
+  span_metrics:
+    # Names produced (no namespace): calls_total, duration_milliseconds_bucket,
+    # which is what Jaeger expects with normalize_calls / normalize_duration.
+    metrics_flush_interval: 5s
+
+exporters:
+  otlp_grpc/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+  prometheus:
+    endpoint: 0.0.0.0:8889
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp_grpc/jaeger, span_metrics]
+    metrics:
+      receivers: [span_metrics]
+      exporters: [prometheus]
